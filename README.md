@@ -62,9 +62,7 @@ It is rule-based and deterministic, with no randomness and no AI guessing, so ev
 - On a free host the database resets on restart.
 
 ---
-
-## Tell Us How You Think
-
+**Que**
 **1. How did you model the data?**  
 Employees belong to a pod, and a pod has a lead. A "brand-process" (for example NovaWear + CS) holds the operating rules. An assignment links an employee to a brand-process. Employee-to-brand and employee-to-process views come from that one table. Employee schedules are stored separately, so a brand's calendar is never mixed up with a person's schedule.
 
