@@ -1,84 +1,90 @@
 # Smart Roster Management System
 
-Browser-based roster planner (FastAPI + Jinja2 + Tailwind) for an operations company running support processes (CS, ACC, NDR, Retention) for many D2C brands.
-It **generates** monthly rosters with a deterministic engine, **validates** them against mandatory constraints, flags every coverage gap
-with an explanation and suggested backup, and lets the manager edit and re-validate without rebuilding anything.
+A web app that helps an operations manager plan monthly rosters for many brands, processes and pods. It generates a roster, checks it for coverage gaps and conflicts, and lets the manager fix problems without rebuilding everything.
 
-> **Status (honest summary)**
-> | Item | State |
-> |---|---|
-> | Engine, validator, DB, FastAPI web UI | Implemented and run locally |
-> | Automated tests | 16 tests (15 scheduling/data + 1 web flow) - all passing locally |
-> | Visual review of the UI in a real browser | **Pending** (pages return HTTP 200 and the flow is tested; not yet looked at in a browser) |
-> | Public deployment / URL / GitHub repo | **Pending** - not deployed, no URL exists yet |
-> | Notifications, approval workflow per pod lead, plan comparison | Not implemented |
+**Live app:** https://smart-roster-management-system-jccr.onrender.com/  
+**Note:** the free host sleeps when idle (first load can take about a minute) and resets its data on restart. Sample data reloads automatically.
 
-## Run it locally (2 steps)
-```bash
-pip install -r requirements.txt     # step 1: install (a virtual env is recommended)
-python main.py                      # step 2: start, then open http://127.0.0.1:8000
+## What it does
+- Stores employees, brands, processes, pods, assignments and brand operating rules.
+- Supports three calendars per brand-process: 365 days, daily except public holidays, and Sundays + public holidays off. It also supports minimum staff, including different minimums on specific weekdays.
+- Handles leaves, comp-offs, holidays and weekly-off preferences.
+- Generates a draft roster for any month, then lets the manager publish it.
+- Flags coverage gaps and other conflicts with an explanation and a suggested backup.
+- Lets the manager edit the roster by hand and re-checks it after every edit.
+- Never overwrites a published roster. Changes go into a new draft revision.
+
+## Run it locally
 ```
-Tests: `python -m pytest tests -q`. The first start creates `roster.db` with the sample data (32 employees, 25 brands, 4 pods); seeding only runs on an empty DB.
-The UI loads Tailwind CSS from a CDN, so the browser needs internet access.
-
-**Demo walkthrough (3-5 min):** Monthly Roster -> pick *December 2026* -> *Generate roster* -> browse Company/Pod/Brand/Process/Employee views -> *Publish*.
-Then **Availability -> Leaves**: add an APPROVED leave for **Diya Nair** (NovaWear, the single employee for CS+ACC+NDR) on 10 Dec 2026. The impact panel immediately lists
-`NO_COVERAGE` for all three processes plus `MULTI_COVERAGE_LOSS`, with bench backups suggested. Open **Conflicts**, *Create revision draft* (published rosters are never overwritten), assign the backup, and watch the conflicts move to *resolved*.
-Multi-resource demo: **Nimbus Footwear** CS is shared by Dev Sharma and Kavya Pillai (Saturdays need 2). Leave for one of them on a weekday leaves coverage intact; on Saturday 12 Dec it raises `INSUFFICIENT_STAFF`.
-
-## Features
-Master data CRUD (employees, brands, processes, pods/leads, assignments, shifts) - per-process operating calendars (`365`, `DAILY_EXCEPT_PH`, `SUN_PH_OFF`), minimum staffing and per-weekday overrides - leaves/comp-offs (approve/reject), unavailable dates, holidays, weekly-off preferences - monthly generation with versions (DRAFT / PUBLISHED / SUPERSEDED / ARCHIVED) - 5 roster views - manual edits with before/after validation - backup recommendations and assignment - conflict log with OPEN/RESOLVED history - change log - CSV/Excel export.
-
-## Architecture
+pip install -r requirements.txt
+python main.py
 ```
-main.py                 FastAPI routes (thin; no business logic)
-templates/*.html        Jinja2 + Tailwind dark-mode UI, top navigation bar
-models.py               validated CRUD operations (transactional, logged)
-database.py             SQLite schema + connection/transaction helpers
-scheduler_utils.py      calendars, month Context snapshot, State, backup search
-roster_generator.py     deterministic engine + roster versioning/edit/publish
-validator.py            pure validation: (context, state) -> conflicts
-seed_data.py            idempotent sample data        tests/   pytest suite
-```
-**Schema** (SQLite, foreign keys on): `pods`, `employees` (pod, preference, policy), `brands`, `processes`, `brand_processes` (operating rule: calendar, min staff, weekday overrides),
-`assignments` (employee x brand-process, shift), `holidays`, `leaves` (LEAVE/COMPOFF, approval status), `availability` (unavailable dates), `settings`,
-`rosters` (month, version, status), `roster_entries` (employee x day status, manual flag), `roster_cover` (backup per brand-process/day), `conflict_log`, `change_log`;
-views `employee_brand`, `pod_leads`. Roster rows reference employees with RESTRICT, so history cannot be silently broken (employees with history are deactivated, not deleted).
+Then open http://127.0.0.1:8000. The first start loads sample data: 32 employees, 25 brands (20 with one employee, 5 with two or three) and 4 pods.
 
-## Scheduling algorithm
-1. **Baseline** per employee/day: approved leave/comp-off/unavailable -> LEAVE/COMPOFF; else if none of their processes operate that day -> OFF/HOLIDAY; else WORK. Bench staff work Mon-Sat.
-2. **Locks**: manual edits of a previous version are re-applied (except where the person is now unavailable - mandatory wins).
-3. **Gap fill**: any brand-process below its requirement (e.g. because of leave) gets backup(s): bench first, then same-process staff; ranked by already-working, bench, already covering that day, same pod, least cover so far.
-4. **Weekly offs**: for each ISO week with no rest day, try days in order (preferred weekday, then the day with fewest offs so far = fair spread). A day is accepted only if coverage stays satisfied, adding a backup if needed. If impossible, the week keeps no off and a warning is raised.
-5. **Validate** and persist. Everything is deterministic (stable ordering, no randomness, no AI model, no solver) so any output can be explained.
+Run the tests with `python -m pytest tests -q`.
 
-*Why not OR-Tools?* A greedy, rule-ordered engine is easy to explain and debug in an interview and meets the stated scale; the validator is independent of the generator so a future solver could be dropped in.
+## Try the demo
+1. Roster → choose December 2026 → **Generate roster** → **Publish**.
+2. Availability → add an approved leave for **Diya Nair** on 2026-12-10. She is the only employee for NovaWear's CS, ACC and NDR.
+3. Conflicts → all three processes show a coverage gap, with backup suggestions.
+4. Create a revision draft, assign a backup, and watch the gaps clear.
 
-## Mandatory vs soft
-| Mandatory (CRITICAL, blocks publishing) | Soft (WARNING / INFO) |
+## Project layout
+| File | Purpose |
 |---|---|
-| `NO_COVERAGE`, `INSUFFICIENT_STAFF`, `NO_ASSIGNED_EMPLOYEE`, `LEAVE_WORKING`, `MULTI_COVERAGE_LOSS`, `INCOMPATIBLE_SHIFTS` | `WEEKLY_OFF_MISSING`, `CONSECUTIVE_DAYS`, `CLOSED_DAY_WORKING`, `NOT_IN_ROSTER`, `OFF_PREFERENCE` |
+| `main.py`, `templates/` | The web pages (FastAPI + HTML) |
+| `database.py` | SQLite tables and helpers |
+| `models.py` | Adding and editing data, with validation |
+| `scheduler_utils.py` | Calendars, roster state, backup search |
+| `roster_generator.py` | Roster generation, edits, publishing |
+| `validator.py` | Conflict detection |
+| `seed_data.py` | Sample data |
+| `tests/` | Automated tests |
 
-A roster is shown as valid only when no mandatory conflict exists. Colours: red = critical, amber = warning, blue = info, green = valid.
+## How the roster is generated
+1. Start each employee-day as working, off, holiday or leave, based on the brand calendars and approved leave.
+2. Re-apply any manual edits from the previous version.
+3. Where leave leaves a gap, add a backup: a floater first, then someone skilled in the same process.
+4. Give each person a weekly off, but only on a day where coverage stays met. Preferred days are tried first, and offs are spread across days.
+5. Validate everything and report any problems.
 
-## Assumptions and limitations
-See the *Settings & Assumptions* page. Main ones: one shift per day (a working employee covers all their operating processes that day); coverage outranks weekly offs; only APPROVED leave blocks scheduling; sample holidays are illustrative; no real shift timings, no labour-law rules beyond a soft consecutive-days warning; the greedy engine does not guarantee a globally optimal plan; no authentication or per-role permissions; no notifications.
+It is rule-based and deterministic, with no randomness and no AI guessing, so every result can be explained.
 
-## Deployment
-**Hosting:** run `python main.py` behind any Python host (Render, Railway, Fly.io...) with start command `uvicorn main:app --host 0.0.0.0 --port $PORT`. **Limitation:** free tiers often have an ephemeral filesystem - the SQLite file can be reset when the app restarts or redeploys, in which case the sample data is re-seeded and manager edits are lost. For a real deployment use a host with a persistent volume (set `ROSTER_DB_PATH`), or migrate the data layer to a hosted database (e.g. Postgres/Supabase). *That migration is not implemented.* For the assessment demo the re-seeding is acceptable and keeps the app self-contained.
+**Must-have rules (block publishing):** every required process is staffed, nobody works while on leave, and nobody holds two incompatible shifts.  
+**Soft rules (warnings only):** weekly-off preferences, missing weekly offs, and long runs of working days.
 
-## Screenshots
-*Pending - add after reviewing the running app.*
-
-**Not carried over from the Streamlit version:** separate Pods / Processes / Settings pages, pod-wise, process-wise and employee-wise roster views, Excel/CSV export. Pods and processes are still editable through the database layer (`models.py`) and shown in the other pages; these screens can be added as routes + templates.
+## Assumptions and limits
+- One shift per day. A working employee covers all their assigned processes that day.
+- Coverage comes before weekly offs. If a lone employee can't be given a day off safely, a warning is shown.
+- Only approved leave blocks scheduling. Sample holidays are illustrative.
+- The generator is greedy, so it is not guaranteed to find the best possible plan.
+- No login or user roles. Not built: notifications, pod-lead approvals, comparing plans, CSV/Excel export, and separate pages for pods, processes and settings.
+- On a free host the database resets on restart.
 
 ---
+
 ## Tell Us How You Think
-1. **Modelling.** Employees belong to a pod; pods have a lead (an employee). A *brand-process* (brand x process) carries the operating rule. An *assignment* links employee to brand-process; employee-brand and employee-process relations are derived from it, so one table covers dedicated, shared, multi-process and cross-brand staffing. Employee schedules live separately in `roster_entries`.
-2. **Generation and checking.** Baseline from calendars and availability, backup fill, then coverage-safe weekly offs (see above). A separate validator recomputes every brand-process/day: staffed vs required, leave/shift/holiday rules, weekly-off and preference checks. Validation runs against *current* data, so later changes surface immediately.
-3. **Single vs multiple resource.** No special case in the data model: staffing is just the number of assigned people. A single-resource brand's employee covers all its processes on one WORK row; a gap is therefore reported for each process plus one `MULTI_COVERAGE_LOSS`. In multi-resource brands, coverage is counted per process (distinct people vs minimum), so shared processes can alternate offs and one absence may or may not break coverage.
-4. **Sole employee unavailable.** Validation flags `NO_COVERAGE` for every process on that date (and `LEAVE_WORKING` if the old roster still shows WORK), blocks publishing, and suggests backups (bench, then same-skill staff, then off-day extra duty). The manager creates a revision draft, assigns a backup in one click and sees the issue move to *resolved*.
-5. **Conflicting requirements.** Mandatory beats soft: coverage wins over weekly-off preferences, leave always wins over generator choices. If requirements cannot all be met (e.g. minimum 2 with one assigned) the engine does not fake it: the conflict is listed with an explanation and a fix suggestion, and publishing is refused.
-6. **Automation vs human control.** Automated: baseline, backup suggestions, weekly-off placement, validation, impact analysis. Human: approving leave, choosing/assigning backups on gaps, manual edits, publishing, revising published rosters. Auto-cover during generation can be switched off in Settings.
-7. **Doubling the team.** Move to Postgres with a hosted API/auth, add indexes and per-pod/brand roster generation in background jobs, replace the greedy weekly-off step with a CP-SAT model (OR-Tools) behind the same validator, add role-based access and a calendar-level cache of coverage cells.
-8. **One more week.** First: real shift support and a fair-off/compensation ledger (comp-off accrual), then a persistent hosted DB, approval workflow for pod leads, notifications on published-roster changes, and screenshots/UX polish from real user feedback.
+
+**1. How did you model the data?**  
+Employees belong to a pod, and a pod has a lead. A "brand-process" (for example NovaWear + CS) holds the operating rules. An assignment links an employee to a brand-process. Employee-to-brand and employee-to-process views come from that one table. Employee schedules are stored separately, so a brand's calendar is never mixed up with a person's schedule.
+
+**2. How does it generate a roster and check it?**  
+It builds a baseline from calendars and availability, adds backups for gaps, then places weekly offs only where coverage stays met. A separate validator then checks every brand-process on every day: how many people are working against the minimum required.
+
+**3. Single-resource vs multi-employee brands?**  
+The same logic covers both. Staffing is just how many people are assigned. A lone employee covers all their processes with one working day, so their absence creates a gap in each process. In shared brands, coverage is counted per process, so people can take turns off.
+
+**4. What if the only employee is unavailable?**  
+Every process they handle is flagged as uncovered for that date, publishing is blocked, and backups are suggested. The manager creates a revision draft, assigns a backup, and the issue shows as resolved.
+
+**5. How are conflicts or short staffing handled?**  
+Must-have rules beat preferences. If requirements can't all be met, the app lists the problem with an explanation and a fix idea. It never silently produces an invalid roster.
+
+**6. What is automated and what stays manual?**  
+Automated: the baseline roster, weekly-off placement, backup suggestions, validation and impact checks. Manual: approving leave, choosing backups, editing the roster, publishing and revising.
+
+**7. If the team and brand count doubled?**  
+Move to a hosted database such as Postgres and add logins. Generate rosters in background jobs per pod, and replace the greedy weekly-off step with an optimisation solver such as OR-Tools, keeping the same validator.
+
+**8. With one more week?**  
+Add real shift timings and a comp-off tracker, then a persistent database, approval steps for pod leads, notifications when a published roster changes, and the missing pages and export.
