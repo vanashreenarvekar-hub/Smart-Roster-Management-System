@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% import "_macros.html" as u %}{% block body %}
+<div class="flex items-center justify-between mb-6"><h1 class="text-2xl font-semibold text-slate-50">Dashboard</h1>{{ u.period('/', y, m, r, rs) }}</div>
+<div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">{% for k, n in counts.items() %}
+ <div class="rounded-xl border border-slate-800 bg-slate-900 p-5"><div class="text-sm text-slate-400">{{ k }}</div><div class="text-3xl font-semibold text-slate-50 mt-1">{{ n }}</div></div>{% endfor %}</div>
+{% if not r %}<div class="rounded-xl border border-slate-800 bg-slate-900 p-8 text-slate-400">No roster for this month. <a class="text-gold-400 underline" href="/roster?y={{ y }}&m={{ m }}">Generate one</a>.</div>
+{% else %}
+<div class="grid md:grid-cols-4 gap-4 mb-6">
+ <div class="rounded-xl border border-slate-800 bg-slate-900 p-5"><div class="text-sm text-slate-400">Roster v{{ r.version }}</div><div class="mt-2">{{ u.badge(r.status, 'info') }} {{ u.badge('VALID' if valid else 'INVALID', 'ok' if valid else 'crit') }}</div></div>
+ <div class="rounded-xl border border-slate-800 bg-slate-900 p-5"><div class="text-sm text-slate-400">Coverage</div><div class="text-3xl font-semibold text-slate-50 mt-1">{{ stats.pct }}%</div></div>
+ <div class="rounded-xl border border-slate-800 bg-slate-900 p-5"><div class="text-sm text-slate-400">Critical conflicts</div><div class="text-3xl font-semibold {{ 'text-red-400' if crit else 'text-sage-400' }} mt-1">{{ crit }}</div></div>
+ <div class="rounded-xl border border-slate-800 bg-slate-900 p-5"><div class="text-sm text-slate-400">Warnings</div><div class="text-3xl font-semibold text-amber-400 mt-1">{{ warn }}</div></div></div>
+<div class="rounded-xl border border-slate-800 bg-slate-900 p-5 mb-6"><div class="text-sm text-slate-400 mb-3">Daily coverage %</div>
+ <div class="flex items-end gap-1 h-28">{% for d, p in daily %}<div class="flex-1 flex flex-col items-center justify-end h-full" title="Day {{ d }}: {{ p }}%"><div class="w-full rounded-t {{ 'bg-sage-500' if p == 100 else 'bg-red-500' }}" style="height:{{ p }}%"></div><div class="text-[10px] text-slate-500 mt-1">{{ d }}</div></div>{% endfor %}</div></div>
+{% endif %}
+<h2 class="font-medium text-slate-50 mb-2">Recent changes</h2>
+<table class="w-full text-sm"><tbody class="divide-y divide-slate-800">{% for c in changes %}<tr><td class="py-2 text-slate-500 w-48">{{ c.ts }}</td><td class="py-2 w-32 text-gold-400">{{ c.category }}</td><td class="py-2">{{ c.description }}</td></tr>{% endfor %}</tbody></table>
+{% endblock %}

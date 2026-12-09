@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% block body %}
+{% set f = "rounded-md border border-slate-700 bg-slate-950 px-2 py-1.5" %}
+<h1 class="text-2xl font-semibold text-slate-50 mb-6">Brands & operating rules</h1>
+<div class="grid md:grid-cols-2 gap-4 mb-6 text-sm">
+<form method="post" action="/brands/add" class="flex items-end gap-3 rounded-xl border border-slate-800 bg-slate-900 p-4"><label class="flex-1">New brand<br><input name="name" required class="mt-1 w-full {{ f }}"></label><button class="rounded-md bg-sage-600 px-4 py-1.5 text-slate-50 hover:bg-sage-500">Add</button></form>
+<form method="post" action="/brands/rule" class="flex flex-wrap items-end gap-2 rounded-xl border border-slate-800 bg-slate-900 p-4">
+ <select name="brand_id" class="{{ f }}">{% for b in brands %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select>
+ <select name="process_id" class="{{ f }}">{% for p in procs %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select>
+ <select name="cal" class="{{ f }}">{% for k, v in cals.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+ <input type="number" name="min_staff" value="1" min="0" class="w-16 {{ f }}"><button class="rounded-md bg-sage-600 px-3 py-1.5 text-slate-50 hover:bg-sage-500">Add rule</button></form></div>
+<table class="w-full text-sm"><thead class="text-left text-slate-400 border-b border-slate-800"><tr><th class="py-2">Brand</th><th>Type</th><th>Process</th><th>Calendar</th><th>Min</th><th>Assigned</th><th>Assign employee</th></tr></thead>
+<tbody class="divide-y divide-slate-800">{% for b in brands %}{% for r in b.rules %}<tr class="hover:bg-slate-900">
+{% if loop.first %}<td rowspan="{{ b.rules|length }}" class="py-2 align-top font-medium text-slate-50">{{ b.name }}</td><td rowspan="{{ b.rules|length }}" class="align-top text-slate-400">{{ b.kind }}</td>{% endif %}
+<td class="py-2">{{ r.process }}</td><td class="text-slate-400">{{ cals[r.calendar_type] }}</td><td>{{ r.min_staff }}</td><td>{{ r.people or '-' }}</td>
+<td><form method="post" action="/brands/assign" class="flex gap-1"><input type="hidden" name="bp_id" value="{{ r.id }}"><select name="emp_id" class="{{ f }} py-0.5">{% for e in emps %}<option value="{{ e.id }}">{{ e.name }}</option>{% endfor %}</select>
+<button class="text-gold-400 hover:underline">Add</button><button name="remove" value="1" class="text-slate-400 hover:text-slate-50 hover:underline">Remove</button></form></td></tr>{% endfor %}{% endfor %}</tbody></table>
+{% endblock %}

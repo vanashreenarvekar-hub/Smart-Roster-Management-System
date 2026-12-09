@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% block body %}
+{% set f = "rounded-md border border-slate-700 bg-slate-950 px-2 py-1.5" %}
+<h1 class="text-2xl font-semibold text-slate-50 mb-6">Availability</h1>
+<form method="post" action="/availability/leave" class="mb-6 flex flex-wrap items-end gap-3 rounded-xl border border-slate-800 bg-slate-900 p-4 text-sm">
+ <select name="emp_id" class="{{ f }}">{% for e in emps %}<option value="{{ e.id }}">{{ e.name }}</option>{% endfor %}</select>
+ <select name="kind" class="{{ f }}"><option>LEAVE</option><option>COMPOFF</option></select>
+ <input type="date" name="start" required class="{{ f }}"><input type="date" name="end" required class="{{ f }}">
+ <select name="status" class="{{ f }}"><option>APPROVED</option><option>PENDING</option></select><input name="reason" placeholder="Reason" class="{{ f }}">
+ <button class="rounded-md bg-sage-600 px-4 py-1.5 text-slate-50 hover:bg-sage-500">Add leave / comp-off</button></form>
+<div class="grid lg:grid-cols-3 gap-8"><div class="lg:col-span-2">
+<table class="w-full text-sm"><thead class="text-left text-slate-400 border-b border-slate-800"><tr><th class="py-2">Employee</th><th>Type</th><th>From</th><th>To</th><th>Status</th><th></th></tr></thead>
+<tbody class="divide-y divide-slate-800">{% for l in leaves %}<tr class="hover:bg-slate-900"><td class="py-2 text-slate-50">{{ l.employee }}</td><td>{{ l.kind }}</td><td>{{ l.start_date }}</td><td>{{ l.end_date }}</td><td>{{ l.status }}</td>
+<td class="flex gap-3 py-2">{% if l.status != 'APPROVED' %}<form method="post" action="/availability/leave/{{ l.id }}/APPROVED"><button class="text-sage-400 hover:underline">Approve</button></form>{% endif %}{% if l.status != 'REJECTED' %}<form method="post" action="/availability/leave/{{ l.id }}/REJECTED"><button class="text-slate-400 hover:text-slate-50 hover:underline">Reject</button></form>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+<div><h2 class="font-medium text-slate-50 mb-2">Public holidays</h2>
+<form method="post" action="/availability/holiday" class="mb-3 flex gap-2 text-sm"><input type="date" name="d" required class="{{ f }}"><input name="name" placeholder="Name" required class="{{ f }} w-32"><button class="rounded-md bg-slate-800 px-3 hover:bg-slate-700">Add</button></form>
+<table class="w-full text-sm"><tbody class="divide-y divide-slate-800">{% for h in holidays %}<tr><td class="py-1.5 text-slate-400">{{ h.date }}</td><td>{{ h.name }}</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

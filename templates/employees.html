@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block body %}
+<h1 class="text-2xl font-semibold text-slate-50 mb-6">Employees</h1>
+<form method="post" action="/employees/add" class="mb-6 flex flex-wrap items-end gap-3 rounded-xl border border-slate-800 bg-slate-900 p-4 text-sm">
+ <label>Name<br><input name="name" required class="mt-1 rounded-md border border-slate-700 bg-slate-950 px-2 py-1.5"></label>
+ <label>Pod<br><select name="pod_id" class="mt-1 rounded-md border border-slate-700 bg-slate-950 px-2 py-1.5">{% for p in pods %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select></label>
+ <label>Preferred off<br><select name="pref" class="mt-1 rounded-md border border-slate-700 bg-slate-950 px-2 py-1.5"><option value="">None</option>{% for d in WD %}<option value="{{ loop.index0 }}">{{ d }}</option>{% endfor %}</select></label>
+ <label>Policy<br><select name="policy" class="mt-1 rounded-md border border-slate-700 bg-slate-950 px-2 py-1.5"><option>ROTATING</option><option>FIXED</option></select></label>
+ <button class="rounded-md bg-sage-600 px-4 py-1.5 font-medium text-slate-50 hover:bg-sage-500">Add employee</button></form>
+<table class="w-full text-sm"><thead class="text-left text-slate-400 border-b border-slate-800"><tr><th class="py-2">Name</th><th>Pod</th><th>Brands</th><th>Pref. off</th><th>Policy</th><th>Status</th><th></th></tr></thead>
+<tbody class="divide-y divide-slate-800">{% for e in rows %}<tr class="hover:bg-slate-900"><td class="py-2 font-medium text-slate-50">{{ e.name }}</td><td>{{ e.pod or '-' }}</td>
+<td class="text-slate-400">{{ e.brands or 'Bench / floater' }}</td><td>{{ WD[e.preferred_off_weekday] if e.preferred_off_weekday is not none else '-' }}</td><td>{{ e.off_policy }}</td>
+<td>{{ 'Active' if e.active else 'Inactive' }}</td><td><form method="post" action="/employees/{{ e.id }}/toggle"><input type="hidden" name="active" value="{{ e.active }}"><button class="text-gold-400 hover:underline">{{ 'Deactivate' if e.active else 'Activate' }}</button></form></td></tr>{% endfor %}</tbody></table>
+{% endblock %}

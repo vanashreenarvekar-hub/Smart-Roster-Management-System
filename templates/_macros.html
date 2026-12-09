@@ -1,0 +1,8 @@
+{% macro period(action, y, m, v=None, rs=None) %}
+<form method="get" action="{{ action }}" class="flex flex-wrap items-center gap-2 text-sm">
+ <input type="number" name="y" value="{{ y }}" class="w-24 rounded-md border border-slate-700 bg-slate-900 px-2 py-1.5 " >
+ <select name="m" class="rounded-md border border-slate-700 bg-slate-900 px-2 py-1.5">{% for i in range(1,13) %}<option value="{{ i }}" {{ 'selected' if i == m }}>{{ ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][i-1] }}</option>{% endfor %}</select>
+ {% if rs %}<select name="v" class="rounded-md border border-slate-700 bg-slate-900 px-2 py-1.5">{% for x in rs %}<option value="{{ x.id }}" {{ 'selected' if v and v.id == x.id }}>v{{ x.version }} · {{ x.status }}</option>{% endfor %}</select>{% endif %}
+ <button class="rounded-md bg-slate-800 px-3 py-1.5 hover:bg-slate-700">Go</button></form>
+{% endmacro %}
+{% macro badge(text, kind) %}<span class="rounded-full px-2.5 py-0.5 text-xs font-medium {{ {'ok':'bg-sage-900/60 text-sage-300','crit':'bg-red-900/60 text-red-300','warn':'bg-amber-900/60 text-amber-300','info':'bg-gold-900/60 text-gold-300'}[kind] }}">{{ text }}</span>{% endmacro %}

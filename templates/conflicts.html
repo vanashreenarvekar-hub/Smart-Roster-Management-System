@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% import "_macros.html" as u %}{% block body %}
+<div class="flex flex-wrap items-center justify-between gap-3 mb-5"><h1 class="text-2xl font-semibold text-slate-50">Conflicts</h1>{{ u.period('/conflicts', y, m, r, rs) }}</div>
+{% if not r %}<div class="rounded-xl border border-slate-800 bg-slate-900 p-8 text-slate-400">Generate a roster first.</div>{% else %}
+{% set crit = items|selectattr('severity','equalto','CRITICAL')|list|length %}
+<div class="mb-4 flex items-center gap-3 text-sm">{{ u.badge('v' ~ r.version ~ ' ' ~ r.status, 'info') }}
+ {% if crit %}{{ u.badge(crit ~ ' critical - cannot publish', 'crit') }}{% else %}{{ u.badge('All mandatory constraints met', 'ok') }}{% endif %}
+ {% for s in ['', 'CRITICAL', 'WARNING', 'INFO'] %}<a href="/conflicts?y={{ y }}&m={{ m }}&v={{ r.id }}&sev={{ s }}" class="rounded-md px-2 py-1 {{ 'bg-slate-800 text-slate-50' if sev == s else 'text-slate-400' }}">{{ s or 'All' }}</a>{% endfor %}
+ {% if crit and r.status != 'DRAFT' %}<form method="post" action="/roster/{{ r.id }}/revise"><button class="rounded-md bg-sage-600 px-3 py-1 text-slate-50">Create revision draft to fix</button></form>{% endif %}</div>
+<table class="w-full text-sm"><thead class="text-left text-slate-400 border-b border-slate-800"><tr><th class="py-2">Severity</th><th>Type</th><th>Date</th><th>Brand / process</th><th>Employee</th><th>Explanation &amp; suggestion</th></tr></thead>
+<tbody class="divide-y divide-slate-800">{% for c in items %}<tr class="align-top hover:bg-slate-900"><td class="py-2">{{ u.badge(c.severity, 'crit' if c.severity == 'CRITICAL' else 'warn' if c.severity == 'WARNING' else 'info') }}<div class="text-[10px] text-slate-500 mt-1">{{ 'mandatory' if c.mandatory else 'soft' }}</div></td>
+<td class="text-slate-300">{{ c.type }}</td><td class="whitespace-nowrap">{{ c.date or '-' }}</td><td>{{ c.brand }} {{ '/ ' ~ c.process if c.process }}</td><td>{{ c.employee or '-' }}</td>
+<td class="max-w-xl"><div>{{ c.explanation }}</div><div class="text-slate-500 mt-1">→ {{ c.suggestion }}</div>
+{% if c.cands and r.status == 'DRAFT' %}<div class="mt-2 flex flex-wrap gap-2">{% for k in c.cands %}<form method="post" action="/conflicts/cover"><input type="hidden" name="rid" value="{{ r.id }}"><input type="hidden" name="d" value="{{ c.date }}"><input type="hidden" name="bp_id" value="{{ c.bp_id }}"><input type="hidden" name="emp_id" value="{{ k.emp_id }}">
+<button class="rounded-md border border-sage-700 px-2 py-0.5 text-xs text-gold-300 hover:bg-sage-900">Assign {{ k.name }}{{ ' (bench)' if k.bench }}{{ ' – off day' if k.needs_off_day }}</button></form>{% endfor %}</div>{% endif %}</td></tr>
+{% else %}<tr><td colspan="6" class="py-10 text-center text-sage-400">No conflicts - every required brand/process is covered.</td></tr>{% endfor %}</tbody></table>
+{% if resolved %}<h2 class="mt-10 mb-2 font-medium text-slate-50">Resolved</h2><table class="w-full text-sm"><tbody class="divide-y divide-slate-800">{% for c in resolved %}<tr class="text-slate-400"><td class="py-1.5">{{ c.resolved_at }}</td><td>{{ c.type }}</td><td>{{ c.date or '' }}</td><td>{{ c.brand }} {{ c.process }}</td><td>{{ c.employee }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+{% endif %}{% endblock %}
